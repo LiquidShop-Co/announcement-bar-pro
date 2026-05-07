@@ -1,0 +1,387 @@
+{% comment %}
+  ============================================
+  ANNOUNCEMENT BAR PRO — LiquidShop
+  Rotating messages, countdown timer, dismiss,
+  and scheduling — all in native Liquid.
+  ============================================
+  INSTALLATION:
+  1. Add this file to sections/ in your theme.
+  2. In your theme editor, add "Announcement Bar Pro"
+     to your Header or Top Bar group.
+  3. Customize colors, messages, and timer.
+  ============================================
+{% endcomment %}
+
+{%- liquid
+  assign bar_enabled = section.settings.enable_bar
+  assign bg_color = section.settings.bg_color
+  assign text_color = section.settings.text_color
+  assign dismissible = section.settings.dismissible
+  assign rotation_speed = section.settings.rotation_speed
+  assign countdown_enabled = section.settings.enable_countdown
+  assign countdown_date = section.settings.countdown_date
+  assign schedule_start = section.settings.schedule_start
+  assign schedule_end = section.settings.schedule_end
+-%}
+
+{%- if bar_enabled -%}
+<style>
+  .abp-bar {
+    position: relative;
+    z-index: 50;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1;
+    overflow: hidden;
+    transition: max-height 0.4s ease, opacity 0.4s ease;
+    max-height: 60px;
+  }
+  .abp-bar.abp-hidden {
+    max-height: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .abp-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 0.625rem 2.5rem;
+    max-width: 1200px;
+    margin: 0 auto;
+    position: relative;
+    min-height: 40px;
+  }
+  .abp-messages {
+    position: relative;
+    flex: 1;
+    text-align: center;
+    overflow: hidden;
+    height: 1.4em;
+  }
+  .abp-message {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transform: translateY(100%);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .abp-message.abp-active {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .abp-message.abp-exit {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+  .abp-link {
+    text-decoration: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+    transition: border-color 0.2s;
+  }
+  .abp-link:hover {
+    border-color: rgba(255, 255, 255, 0.9);
+  }
+  .abp-countdown {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+  .abp-cd-segment {
+    display: flex;
+    align-items: baseline;
+    gap: 1px;
+  }
+  .abp-cd-num {
+    font-weight: 800;
+    font-size: 0.875rem;
+    min-width: 1.5em;
+    text-align: center;
+  }
+  .abp-cd-label {
+    font-size: 0.625rem;
+    font-weight: 400;
+    opacity: 0.7;
+    text-transform: uppercase;
+  }
+  .abp-cd-sep {
+    opacity: 0.5;
+    font-weight: 400;
+    margin: 0 1px;
+  }
+  .abp-dismiss {
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    font-size: 0.875rem;
+    cursor: pointer;
+    opacity: 0.6;
+    padding: 0.25rem;
+    line-height: 1;
+    transition: opacity 0.2s;
+  }
+  .abp-dismiss:hover {
+    opacity: 1;
+  }
+  @media (max-width: 639px) {
+    .abp-container { padding: 0.5rem 2rem 0.5rem 0.75rem; gap: 0.5rem; }
+    .abp-countdown { display: none; }
+    .abp-message { font-size: 0.75rem; white-space: normal; }
+    .abp-messages { height: auto; min-height: 1.2em; }
+  }
+</style>
+
+<div
+  class="abp-bar"
+  id="abp-bar-{{ section.id }}"
+  style="background: {{ bg_color }}; color: {{ text_color }};"
+  data-section-id="{{ section.id }}"
+  data-rotation-speed="{{ rotation_speed }}"
+  data-dismissible="{{ dismissible }}"
+  {% if schedule_start != blank %}data-schedule-start="{{ schedule_start }}"{% endif %}
+  {% if schedule_end != blank %}data-schedule-end="{{ schedule_end }}"{% endif %}
+  {% if countdown_enabled and countdown_date != blank %}data-countdown="{{ countdown_date }}"{% endif %}
+  role="complementary"
+  aria-label="Store announcement"
+>
+  <div class="abp-container">
+    {%- comment -%} Messages {%- endcomment -%}
+    <div class="abp-messages">
+      {%- for block in section.blocks -%}
+        {%- if block.type == 'message' -%}
+          <div
+            class="abp-message{% if forloop.first %} abp-active{% endif %}"
+            {{ block.shopify_attributes }}
+          >
+            {%- if block.settings.link != blank -%}
+              <a href="{{ block.settings.link }}" class="abp-link" style="color: {{ text_color }};">
+                {{ block.settings.text }}
+              </a>
+            {%- else -%}
+              <span>{{ block.settings.text }}</span>
+            {%- endif -%}
+          </div>
+        {%- endif -%}
+      {%- endfor -%}
+    </div>
+
+    {%- comment -%} Countdown Timer {%- endcomment -%}
+    {%- if countdown_enabled and countdown_date != blank -%}
+      <div class="abp-countdown" id="abp-countdown-{{ section.id }}">
+        <span class="abp-cd-segment">
+          <span class="abp-cd-num" data-cd="days">00</span>
+          <span class="abp-cd-label">D</span>
+        </span>
+        <span class="abp-cd-sep">:</span>
+        <span class="abp-cd-segment">
+          <span class="abp-cd-num" data-cd="hours">00</span>
+          <span class="abp-cd-label">H</span>
+        </span>
+        <span class="abp-cd-sep">:</span>
+        <span class="abp-cd-segment">
+          <span class="abp-cd-num" data-cd="minutes">00</span>
+          <span class="abp-cd-label">M</span>
+        </span>
+        <span class="abp-cd-sep">:</span>
+        <span class="abp-cd-segment">
+          <span class="abp-cd-num" data-cd="seconds">00</span>
+          <span class="abp-cd-label">S</span>
+        </span>
+      </div>
+    {%- endif -%}
+
+    {%- comment -%} Dismiss Button {%- endcomment -%}
+    {%- if dismissible -%}
+      <button
+        class="abp-dismiss"
+        aria-label="Dismiss announcement"
+        type="button"
+        style="color: {{ text_color }};"
+      >
+        ✕
+      </button>
+    {%- endif -%}
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const initBar = (bar) => {
+    const sectionId = bar.dataset.sectionId;
+    const dismissible = bar.dataset.dismissible === 'true';
+    const rotationSpeed = (parseInt(bar.dataset.rotationSpeed, 10) || 5) * 1000;
+    const countdownDate = bar.dataset.countdown;
+    const scheduleStart = bar.dataset.scheduleStart;
+    const scheduleEnd = bar.dataset.scheduleEnd;
+    const storageKey = `abp_dismissed_${sectionId}`;
+
+    const now = new Date();
+    if (scheduleStart) {
+      const start = new Date(scheduleStart);
+      if (now < start) { bar.classList.add('abp-hidden'); return; }
+    }
+    if (scheduleEnd) {
+      const end = new Date(scheduleEnd + 'T23:59:59');
+      if (now > end) { bar.classList.add('abp-hidden'); return; }
+    }
+    if (dismissible && localStorage.getItem(storageKey)) {
+      bar.classList.add('abp-hidden');
+      return;
+    }
+    const dismissBtn = bar.querySelector('.abp-dismiss');
+    if (dismissBtn) {
+      dismissBtn.addEventListener('click', () => {
+        bar.classList.add('abp-hidden');
+        localStorage.setItem(storageKey, Date.now());
+      });
+    }
+    const messages = bar.querySelectorAll('.abp-message');
+    if (messages.length > 1) {
+      let currentIndex = 0;
+      setInterval(() => {
+        const current = messages[currentIndex];
+        current.classList.remove('abp-active');
+        current.classList.add('abp-exit');
+        currentIndex = (currentIndex + 1) % messages.length;
+        const next = messages[currentIndex];
+        next.classList.remove('abp-exit');
+        next.classList.add('abp-active');
+        setTimeout(() => current.classList.remove('abp-exit'), 600);
+      }, rotationSpeed);
+    }
+    if (countdownDate) {
+      const target = new Date(countdownDate).getTime();
+      const cdEl = bar.querySelector(`#abp-countdown-${sectionId}`);
+      if (!cdEl) return;
+      const days = cdEl.querySelector('[data-cd="days"]');
+      const hours = cdEl.querySelector('[data-cd="hours"]');
+      const minutes = cdEl.querySelector('[data-cd="minutes"]');
+      const seconds = cdEl.querySelector('[data-cd="seconds"]');
+      const updateCountdown = () => {
+        const diff = target - Date.now();
+        if (diff <= 0) { cdEl.style.display = 'none'; return; }
+        const d = Math.floor(diff / 86400000);
+        const h = Math.floor((diff % 86400000) / 3600000);
+        const m = Math.floor((diff % 3600000) / 60000);
+        const s = Math.floor((diff % 60000) / 1000);
+        if (days) days.textContent = String(d).padStart(2, '0');
+        if (hours) hours.textContent = String(h).padStart(2, '0');
+        if (minutes) minutes.textContent = String(m).padStart(2, '0');
+        if (seconds) seconds.textContent = String(s).padStart(2, '0');
+      };
+      updateCountdown();
+      setInterval(updateCountdown, 1000);
+    }
+  };
+  document.querySelectorAll('.abp-bar').forEach(initBar);
+})();
+</script>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Announcement Bar Pro",
+  "tag": "section",
+  "class": "abp-wrapper",
+  "settings": [
+    {
+      "type": "checkbox",
+      "id": "enable_bar",
+      "label": "Enable announcement bar",
+      "default": true
+    },
+    {
+      "type": "color",
+      "id": "bg_color",
+      "label": "Background color",
+      "default": "#16a34a"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Text color",
+      "default": "#ffffff"
+    },
+    {
+      "type": "range",
+      "id": "rotation_speed",
+      "label": "Message rotation speed (seconds)",
+      "min": 3,
+      "max": 15,
+      "step": 1,
+      "default": 5
+    },
+    {
+      "type": "checkbox",
+      "id": "dismissible",
+      "label": "Allow users to dismiss",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_countdown",
+      "label": "Show countdown timer",
+      "default": false
+    },
+    {
+      "type": "text",
+      "id": "countdown_date",
+      "label": "Countdown end date",
+      "info": "Format: YYYY-MM-DDTHH:MM:SS (e.g. 2025-12-31T23:59:59)"
+    },
+    {
+      "type": "text",
+      "id": "schedule_start",
+      "label": "Schedule start date (optional)",
+      "info": "Format: YYYY-MM-DD"
+    },
+    {
+      "type": "text",
+      "id": "schedule_end",
+      "label": "Schedule end date (optional)",
+      "info": "Format: YYYY-MM-DD"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "message",
+      "name": "Message",
+      "settings": [
+        {
+          "type": "text",
+          "id": "text",
+          "label": "Message text",
+          "default": "Free shipping on orders over $50!"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Link (optional)"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Announcement Bar Pro",
+      "blocks": [
+        { "type": "message", "settings": { "text": "🚚 Free shipping on orders over $50!" } },
+        { "type": "message", "settings": { "text": "🔥 Summer sale — 20% off everything!" } },
+        { "type": "message", "settings": { "text": "⭐ Rated 4.9/5 by 500+ customers" } }
+      ]
+    }
+  ]
+}
+{% endschema %}
